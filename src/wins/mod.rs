@@ -1,27 +1,26 @@
-mod timestamp;
-mod timevalue;
+mod convert;
+mod format;
 mod timeinterval;
 mod timeset;
-mod format;
-mod convert;
+mod timestamp;
+mod timevalue;
 
-pub use timevalue::TimeValue;
-pub use timestamp::{Timestamp,Timestamped};
+use crate::iter::TimeConvexIterator;
+pub use convert::IntoTimeValue;
+pub(crate) use format::InnerTimeFormat;
+#[allow(deprecated)]
+pub use format::{TimeFormat, TimePointFormat, TimeSetFormat};
 pub use timeinterval::*;
 pub use timeset::*;
-pub use format::{TimeSetFormat,TimePointFormat};
-pub use convert::IntoTimeValue;
-use crate::iter::TimeConvexIterator;
-
+pub use timestamp::{Timestamp, Timestamped};
+pub use timevalue::TimeValue;
 
 use crate::TimePoint;
-
 
 /// # The envelope (the bounds) of a time window
 ///
 /// A trait which describes the envelope of a time window.
 pub trait TimeBounds {
-
     /// The type of the underlying time data.
     ///
     /// This is also the type of the element managed by a time window.
@@ -44,7 +43,9 @@ pub trait TimeBounds {
     ///
     /// It returns also `false` if this time window is empty.
     #[inline]
-    fn is_bounded(&self) -> bool { self.is_low_bounded() && self.is_up_bounded() }
+    fn is_bounded(&self) -> bool {
+        self.is_low_bounded() && self.is_up_bounded()
+    }
 
     /// Checks if this time window has a finite lower bound
     ///
@@ -70,8 +71,7 @@ pub trait TimeBounds {
 /// # An arbitrary set of timepoints
 ///
 /// This traits describes the structure of the time window.
-pub trait TimeWindow : TimeBounds {
-
+pub trait TimeWindow: TimeBounds {
     #[inline]
     fn is_all(&self) -> bool {
         self.is_convex() && !self.is_low_bounded() && !self.is_up_bounded()
@@ -80,7 +80,10 @@ pub trait TimeWindow : TimeBounds {
     /// Checks if this time window is an interval
     ///
     /// Note that the empty set is convex.
-    #[inline] fn is_convex(&self) -> bool { self.convex_count() <= 1 }
+    #[inline]
+    fn is_convex(&self) -> bool {
+        self.convex_count() <= 1
+    }
 
     /// The number of convex parts
     ///
@@ -96,15 +99,17 @@ pub trait TimeWindow : TimeBounds {
     /// bounds of the time window.
     ///
     /// If the time window is already convex, then the envelope is itself.
-    #[inline] fn convex_envelope(&self) -> TimeInterval<Self::TimePoint> {
-        TimeInterval { lower: self.lower_bound(), upper: self.upper_bound() }
+    #[inline]
+    fn convex_envelope(&self) -> TimeInterval<Self::TimePoint> {
+        TimeInterval {
+            lower: self.lower_bound(),
+            upper: self.upper_bound(),
+        }
     }
 
-
-    type ConvexIter: TimeConvexIterator<TimePoint=Self::TimePoint>;
+    type ConvexIter: TimeConvexIterator<TimePoint = Self::TimePoint>;
     fn iter(&self) -> Self::ConvexIter;
 }
-
 
 /// # A marker of convex (interval) time set
 ///
@@ -112,46 +117,49 @@ pub trait TimeWindow : TimeBounds {
 /// that it is a time interval (bounded or not) or an empty set.
 ///
 /// Some computations will be optimized for convex windows.
-pub trait TimeConvex : TimeBounds+Sized+Into<TimeInterval<Self::TimePoint>> { }
+pub trait TimeConvex: TimeBounds + Sized + Into<TimeInterval<Self::TimePoint>> {}
 
-impl<TW:TimeConvex> TimeWindow for TW {
-
+impl<TW: TimeConvex> TimeWindow for TW {
     /// Checks if the time window is convex or not
     ///
     /// A time window is convex if it is a single time interval
     /// (or if it is empty)
-    #[inline] fn is_convex(&self) -> bool { true }
+    #[inline]
+    fn is_convex(&self) -> bool {
+        true
+    }
 
     /// Gets the number of convex parts of the time window
     ///
     /// It returns `0` for empty time windows and `1` for non-empty interval.
-    #[inline] fn convex_count(&self) -> usize {
-        if self.is_empty() { 0 } else { 1 }
+    #[inline]
+    fn convex_count(&self) -> usize {
+        if self.is_empty() {
+            0
+        } else {
+            1
+        }
     }
 
     type ConvexIter = std::option::IntoIter<TimeInterval<Self::TimePoint>>;
 
     #[inline]
-    fn iter(&self) -> Self::ConvexIter
-    {
+    fn iter(&self) -> Self::ConvexIter {
         if self.is_empty() {
             None.into_iter()
         } else {
             Some(TimeInterval {
-                lower:self.lower_bound(),
-                upper:self.upper_bound()
-            }).into_iter()
+                lower: self.lower_bound(),
+                upper: self.upper_bound(),
+            })
+            .into_iter()
         }
     }
 }
 
-
-
-pub trait TimeTruncation : TimeBounds {
-
+pub trait TimeTruncation: TimeBounds {
     /// Returns `true` if something changed
     fn truncate_before(&mut self, lower: Self::TimePoint) -> bool;
-
 
     /// Returns `true` if something changed
     fn truncate_after(&mut self, upper: Self::TimePoint) -> bool;

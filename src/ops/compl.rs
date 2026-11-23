@@ -1,26 +1,25 @@
-use std::ops::Not;
 use crate::*;
+use std::ops::Not;
 
-
-impl<T:TimePoint> Not for TimeSet<T>
-{
+impl<T: TimePoint> Not for TimeSet<T> {
     type Output = Self;
 
-    fn not(self) -> Self::Output
-    {
+    fn not(self) -> Self::Output {
         if let Some(first) = self.0.first() {
             let mut compl = Vec::with_capacity(self.0.len() + 1);
             if !first.lower.just_before().is_past_infinite() {
                 compl.push((..first.lower).into());
             }
             let mut previous = first.upper.just_after();
-            self.0.iter().skip(1)
-                .for_each(|tw| {
-                    compl.push(TimeInterval { lower: previous, upper: tw.lower.just_before() });
-                    previous = tw.upper.just_after();
+            self.0.iter().skip(1).for_each(|tw| {
+                compl.push(TimeInterval {
+                    lower: previous,
+                    upper: tw.lower.just_before(),
                 });
+                previous = tw.upper.just_after();
+            });
             if !previous.is_future_infinite() {
-                compl.push((previous..).into() );
+                compl.push((previous..).into());
             }
             TimeSet(compl)
         } else {
@@ -29,13 +28,10 @@ impl<T:TimePoint> Not for TimeSet<T>
     }
 }
 
-
-impl<T:TimePoint> Not for TimeInterval<T> {
-
+impl<T: TimePoint> Not for TimeInterval<T> {
     type Output = TimeSet<T>;
 
-    fn not(self) -> Self::Output
-    {
+    fn not(self) -> Self::Output {
         if self.is_empty() {
             TimeSet::all()
         } else {
@@ -43,18 +39,28 @@ impl<T:TimePoint> Not for TimeInterval<T> {
             let cut2 = self.upper_bound().just_after();
             match (cut1.is_past_infinite(), cut2.is_future_infinite()) {
                 (true, true) => TimeSet::empty(),
-                (true, false) => TimeSet(vec![TimeInterval { lower: cut2, upper: T::INFINITE }]),
-                (false, true) => TimeSet(vec![TimeInterval { lower: -T::INFINITE, upper: cut1 }]),
+                (true, false) => TimeSet(vec![TimeInterval {
+                    lower: cut2,
+                    upper: T::INFINITE,
+                }]),
+                (false, true) => TimeSet(vec![TimeInterval {
+                    lower: -T::INFINITE,
+                    upper: cut1,
+                }]),
                 (false, false) => TimeSet(vec![
-                    TimeInterval { lower: -T::INFINITE, upper: cut1 },
-                    TimeInterval { lower: cut2, upper: T::INFINITE },
-                ])
+                    TimeInterval {
+                        lower: -T::INFINITE,
+                        upper: cut1,
+                    },
+                    TimeInterval {
+                        lower: cut2,
+                        upper: T::INFINITE,
+                    },
+                ]),
             }
         }
     }
 }
-
-
 
 macro_rules! timepoint {
     ($timepoint:ty) => {
@@ -78,7 +84,7 @@ macro_rules! timepoint {
                 }
             }
         }
-    }
+    };
 }
 
 timepoint!(TimeValue);

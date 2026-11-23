@@ -1,25 +1,23 @@
-mod forward;
 mod backward;
+mod forward;
 
-use crate::{Timestamp, Timestamped, TimeValue};
-
+use crate::{TimeValue, Timestamp, Timestamped};
 
 #[derive(Copy, Clone)]
 pub struct TimeSeqForward {
     t: Timestamp, // last emitted
-    step: TimeValue
+    step: TimeValue,
 }
 
 #[derive(Copy, Clone)]
 pub struct TimeSeqBackward {
     t: Timestamp, // last emitted
-    step: TimeValue
+    step: TimeValue,
 }
 
 #[allow(dead_code)]
-pub trait TimeSequence: Timestamped
-{
-    fn new<T:Timestamped>(t: T, delta: TimeValue) -> Self;
+pub trait TimeSequence: Timestamped {
+    fn new<T: Timestamped>(t: T, delta: TimeValue) -> Self;
     fn reverse(self) -> impl TimeSequence;
     fn increment(&self) -> TimeValue;
     fn period(&self) -> TimeValue;
@@ -27,7 +25,6 @@ pub trait TimeSequence: Timestamped
 }
 
 impl Timestamp {
-
     pub fn forward_sequence(self, period: TimeValue) -> TimeSeqForward {
         TimeSeqForward::new(self, period)
     }
@@ -44,5 +41,3 @@ impl Timestamp {
         TimeSeqBackward::new(self.ceil(period), period)
     }
 }
-
-

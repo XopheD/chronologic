@@ -1,14 +1,14 @@
+use crate::graph::{Instant, TimeConstraint, TimeGraph};
+use crate::TimeValue;
 use std::error::Error;
 use std::fmt;
 use std::mem::swap;
-use crate::graph::{Instant, TimeConstraint, TimeGraph};
-use crate::TimeValue;
 
-pub type TimePropagationResult = Result<TimePropagation,TimeInconsistencyError>;
+pub type TimePropagationResult = Result<TimePropagation, TimeInconsistencyError>;
 
 /// Result of a propagation operation inside
 /// a constraint set (graph or agenda).
-#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimePropagation {
     /// The propagation is done without modifying the initial data
     ///
@@ -20,7 +20,7 @@ pub enum TimePropagation {
     Propagated,
 }
 
-#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimeInconsistencyError {
     /// The propagation failed but the original data are restored
     /// so the graph remains unchanged.
@@ -34,7 +34,7 @@ pub enum TimeInconsistencyError {
     Fatal,
 }
 
-impl Error for TimeInconsistencyError { }
+impl Error for TimeInconsistencyError {}
 
 impl fmt::Display for TimeInconsistencyError {
     fn fmt(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
@@ -42,10 +42,8 @@ impl fmt::Display for TimeInconsistencyError {
     }
 }
 
-impl TimeGraph
-{
-    pub fn propagate<K:TimeConstraint>(&mut self, k: K) -> TimePropagationResult
-    {
+impl TimeGraph {
+    pub fn propagate<K: TimeConstraint>(&mut self, k: K) -> TimePropagationResult {
         if k.is_empty() {
             Err(TimeInconsistencyError::Recovered)
         } else {
@@ -99,14 +97,19 @@ impl TimeGraph
     }
 
     /// Merge two timegraphs
-    pub fn merge(&mut self, mut graph: TimeGraph) -> TimePropagationResult
-    {
+    pub fn merge(&mut self, mut graph: TimeGraph) -> TimePropagationResult {
         let mut change = false;
         let mut swapped = false;
-        if self.size() < graph.size() { swap(self, &mut graph); swapped = true; }
-        self.data.iter_mut()
-            .zip(graph.data)
-            .for_each(|(a,b)| if *a < b { *a = b; change = true; });
+        if self.size() < graph.size() {
+            swap(self, &mut graph);
+            swapped = true;
+        }
+        self.data.iter_mut().zip(graph.data).for_each(|(a, b)| {
+            if *a < b {
+                *a = b;
+                change = true;
+            }
+        });
         if change {
             self.global_propagation()
         } else if swapped {
@@ -116,8 +119,7 @@ impl TimeGraph
         }
     }
 
-    unsafe fn propagate_lower_bound(&mut self, io:Instant, jo:Instant)
-    {
+    unsafe fn propagate_lower_bound(&mut self, io: Instant, jo: Instant) {
         //- propagation incrementale
         //- on suppose que la table des contraintes est a jour
         //- (en nombre d'instants et en propagation des contraintes) SAUF (io,jo).
@@ -132,22 +134,26 @@ impl TimeGraph
         //- boucle autour du noeud io
         // C(i,jo) <- max (C(i,jo), (C(i,io) + C(io,jo)))
         {
-            let io_jo =  self.lower(io, jo);
+            let io_jo = self.lower(io, jo);
             for i in 0..self.size() {
-                let val: TimeValue = self.lower(i,io)  + io_jo;
+                let val: TimeValue = self.lower(i, io) + io_jo;
                 let k = self.lower_mut(i, jo);
-                if val > *k { *k = val; }
+                if val > *k {
+                    *k = val;
+                }
             }
         }
 
         //- boucle autour du noeud jo
         //- C(j,i) <- C(j,i) & (C(j,jo) + C(jo,i))
         for j in 0..self.size() {
-            let j_jo = self.lower(j,jo);
+            let j_jo = self.lower(j, jo);
             for i in 0..self.size() {
-                let val: TimeValue = j_jo + self.lower(jo,i);
+                let val: TimeValue = j_jo + self.lower(jo, i);
                 let k = self.lower_mut(j, i);
-                if val > *k { *k = val; }
+                if val > *k {
+                    *k = val;
+                }
             }
         }
     }
@@ -155,18 +161,19 @@ impl TimeGraph
     /// Global propagation in O(n<sup>3</sup>).
     ///
     /// All the graph constraints are propagated.
-    fn global_propagation(&mut self) -> TimePropagationResult
-    {
+    fn global_propagation(&mut self) -> TimePropagationResult {
         for k in 0..self.size() {
             for i in 0..self.size() {
                 for j in 0..self.size() {
-                    let val: TimeValue = unsafe { self.lower(i,k)+self.lower(k,j) };
-                    let x = unsafe { self.lower_mut(i,j) };
-                    if val > *x { *x = val; }
+                    let val: TimeValue = unsafe { self.lower(i, k) + self.lower(k, j) };
+                    let x = unsafe { self.lower_mut(i, j) };
+                    if val > *x {
+                        *x = val;
+                    }
                 }
-                if unsafe { self.lower(i,i) }.is_strictly_positive() {
+                if unsafe { self.lower(i, i) }.is_strictly_positive() {
                     self.size = 0;
-                    return Err(TimeInconsistencyError::Fatal)
+                    return Err(TimeInconsistencyError::Fatal);
                 }
             }
         }
@@ -177,40 +184,37 @@ impl TimeGraph
     ///
     /// If this set of constraints are inconsistent with the graph,
     /// there is no possible recovery and the graph is definitively corrupted
-    pub fn extend<I,K>(&mut self, iter:I) -> TimePropagationResult
-        where
-            K: TimeConstraint,
-            I: IntoIterator<Item=K>
+    pub fn extend<I, K>(&mut self, iter: I) -> TimePropagationResult
+    where
+        K: TimeConstraint,
+        I: IntoIterator<Item = K>,
     {
         let mut iter = iter.into_iter();
         match iter.size_hint() {
-            (_, Some(0)) => {
-                Ok(TimePropagation::Unchanged)
-            }
-            (_, Some(1)) => {
-                match iter.next() {
-                    None => Ok(TimePropagation::Unchanged),
-                    Some(k) => self.propagate(k)
-                }
-            }
+            (_, Some(0)) => Ok(TimePropagation::Unchanged),
+            (_, Some(1)) => match iter.next() {
+                None => Ok(TimePropagation::Unchanged),
+                Some(k) => self.propagate(k),
+            },
             _ => {
                 iter.for_each(|k| {
-                        let max = k.from().max(k.to());
-                        if max >= self.size() { self.resize(max+1) }
+                    let max = k.from().max(k.to());
+                    if max >= self.size() {
+                        self.resize(max + 1)
+                    }
 
-                        let lower = unsafe { self.lower_mut(k.from(), k.to()) };
-                        if *lower < k.lower_bound() {
-                            *lower = k.lower_bound();
-                        }
-                        // SAFETY: if lower exists (checked just above), the upper does...
-                        let upper = unsafe { self.lower_mut(k.to(), k.from()) };
-                        if *upper < -k.upper_bound() {
-                            *upper = -k.upper_bound();
-                        }
-                    });
+                    let lower = unsafe { self.lower_mut(k.from(), k.to()) };
+                    if *lower < k.lower_bound() {
+                        *lower = k.lower_bound();
+                    }
+                    // SAFETY: if lower exists (checked just above), the upper does...
+                    let upper = unsafe { self.lower_mut(k.to(), k.from()) };
+                    if *upper < -k.upper_bound() {
+                        *upper = -k.upper_bound();
+                    }
+                });
                 self.global_propagation()
             }
         }
     }
-
 }

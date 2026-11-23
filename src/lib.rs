@@ -40,24 +40,22 @@ pub use relns::*;
 pub mod graph;
 mod seq;
 
-
 use std::fmt::Debug;
 use std::ops::Neg;
 
 // Inner value to represent infinite values (negative or positive)
-const INFINITE_TIME_VALUE : i64 = i64::MAX;
+const INFINITE_TIME_VALUE: i64 = i64::MAX;
 
 const SUBSEC_BITLEN: usize = 30; // more than nanosecond precision
-// could be set to 20 for microseconds precision, to 10 for millisecond
-// and set to 0 to get only second precision
-// (but we kept nanos to be compliant with std::time precision)
+                                 // could be set to 20 for microseconds precision, to 10 for millisecond
+                                 // and set to 0 to get only second precision
+                                 // (but we kept nanos to be compliant with std::time precision)
 
 // fractional part mask
 const SUBSEC_BITMASK: i64 = !((!0) << SUBSEC_BITLEN);
 
 // max of seconds according to fract. part precision
 const MAX_SEC: i64 = i64::MAX >> SUBSEC_BITLEN;
-
 
 /// # A unique point of a time window
 ///
@@ -70,8 +68,7 @@ const MAX_SEC: i64 = i64::MAX >> SUBSEC_BITLEN;
 /// In this crate revision, the precision (i.e. the duration of one tick)
 /// is fixed and equals a little bit less that a nanosecond.
 /// It is exactly `1/2^30` seconde.
-pub trait TimePoint : Debug+Clone+Copy+Eq+Ord+Neg<Output=Self>+Sized {
-
+pub trait TimePoint: Debug + Clone + Copy + Eq + Ord + Neg<Output = Self> + Sized {
     /// The infinite time point (&infin;) which
     /// is used to infinite time window bounds
     const INFINITE: Self;

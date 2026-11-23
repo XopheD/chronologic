@@ -1,14 +1,86 @@
 use crate::*;
 use std::fmt;
+use std::fmt::Write;
 
+pub trait TimeFormat {
+    fn strftime(&self, timefmt: &str) -> String;
+}
+
+impl<X: InnerTimeFormat> TimeFormat for X {
+    fn strftime(&self, timefmt: &str) -> String {
+        let mut formatted = String::new();
+        let _ = self.inner_strftime(&mut formatted, timefmt);
+        formatted
+    }
+}
+
+pub(crate) trait InnerTimeFormat {
+    fn inner_strftime(&self, f: &mut String, timefmt: &str) -> fmt::Result;
+}
+
+impl InnerTimeFormat for Timestamp {
+    fn inner_strftime(&self, f: &mut String, timefmt: &str) -> fmt::Result {
+        let ts = jiff::Timestamp::strftime(&(*self).into(), timefmt);
+        f.write_fmt(format_args!("{ts}"))
+    }
+}
+
+impl InnerTimeFormat for TimeSlot {
+    fn inner_strftime(&self, f: &mut String, timefmt: &str) -> fmt::Result {
+        if self.is_empty() {
+            write!(f, "{{}}")
+        } else if self.is_singleton() {
+            f.write_char('{')?;
+            self.lower_bound().inner_strftime(f, timefmt)?;
+            f.write_char('}')
+        } else if self.is_low_bounded() {
+            if self.is_up_bounded() {
+                f.write_char('[')?;
+                self.lower_bound().inner_strftime(f, timefmt)?;
+                f.write_char(',')?;
+                self.upper_bound().inner_strftime(f, timefmt)?;
+                f.write_char(']')
+            } else {
+                f.write_char('[')?;
+                self.lower_bound().inner_strftime(f, timefmt)?;
+                f.write_str(",+oo[")
+            }
+        } else if self.is_up_bounded() {
+            f.write_str("]-oo,")?;
+            self.upper_bound().inner_strftime(f, timefmt)?;
+            f.write_char(']')
+        } else {
+            f.write_str("]-oo,+oo[")
+        }
+    }
+}
+
+impl InnerTimeFormat for TimeSlots {
+    fn inner_strftime(&self, f: &mut String, timefmt: &str) -> fmt::Result {
+        let mut iter = self.iter();
+        if let Some(first) = iter.next() {
+            first.inner_strftime(f, timefmt)?;
+            iter.try_for_each(|i| {
+                f.write_char('U')?;
+                i.inner_strftime(f, timefmt)
+            })
+        } else {
+            f.write_str("{}") /* empty set */
+        }
+    }
+}
+
+#[deprecated]
 pub trait TimeSetFormat {
     fn format_timeset(&self, timefmt: &str) -> String;
 }
 
+#[deprecated]
 pub trait TimePointFormat {
     fn format_timepoint(self, timefmt: &str) -> String;
 }
 
+#[allow(deprecated)]
 impl TimePointFormat for TimeValue {
     fn format_timepoint(self, _timefmt: &str) -> String {
         if self.is_positive() {
@@ -19,57 +91,57 @@ impl TimePointFormat for TimeValue {
     }
 }
 
+#[allow(deprecated)]
 impl TimePointFormat for Timestamp {
     fn format_timepoint(self, timefmt: &str) -> String {
-        jiff::Timestamp::new(self.since_origin().as_secs(), self.since_origin().subsec_nanos())
-            .unwrap()
-            .strftime(timefmt)
-            .to_string()
+        self.strftime(timefmt)
     }
 }
 
-fn format_duration(t: i64) -> String {
+fn format_duration(mut t: i64) -> String {
+    let mut buffer = String::new();
+    if t < 0 {
+        let _ = buffer.write_str("- ");
+        t = -t;
+    }
     assert!(t >= 0);
     let mut nanos = TimeValue::from_ticks(t).subsec_nanos();
     let _remaining_ticks = t - TimeValue::from_nanos(nanos as i64).as_ticks();
 
     fn concat_unit<F: Fn(i64) -> TimeValue>(
-        ticks: (i64, String),
+        buffer: &mut String,
+        ticks: i64,
         convert: F,
         unit: &str,
-    ) -> (i64, String) {
-        let x = ticks.0 / (convert)(1).as_ticks();
+    ) -> i64 {
+        let x = ticks / (convert)(1).as_ticks();
         if x == 0 {
             ticks
         } else {
-            (
-                ticks.0 - (convert)(x).as_ticks(),
-                format!("{}{x}{unit} ", ticks.1),
-            )
+            let _ = buffer.write_fmt(format_args!("{x}{unit} "));
+            ticks - (convert)(x).as_ticks()
         }
     }
     if t == 0 {
-        return "0".to_string();
+        let _ = buffer.write_char('0');
     }
-    let ticks = (t, String::new());
-    let ticks = concat_unit(ticks, TimeValue::from_years, "y");
-    let ticks = concat_unit(ticks, TimeValue::from_months, "mo");
-    let ticks = concat_unit(ticks, TimeValue::from_days, "d");
-    let ticks = concat_unit(ticks, TimeValue::from_hours, "h");
-    let ticks = concat_unit(ticks, TimeValue::from_mins, "min");
-    let ticks = concat_unit(ticks, TimeValue::from_secs, "s");
+    let ticks = concat_unit(&mut buffer, t, TimeValue::from_years, "y");
+    let ticks = concat_unit(&mut buffer, ticks, TimeValue::from_months, "mo");
+    let ticks = concat_unit(&mut buffer, ticks, TimeValue::from_days, "d");
+    let ticks = concat_unit(&mut buffer, ticks, TimeValue::from_hours, "h");
+    let ticks = concat_unit(&mut buffer, ticks, TimeValue::from_mins, "min");
+    let _ = concat_unit(&mut buffer, ticks, TimeValue::from_secs, "s");
 
-    let mut str = ticks.1;
     if nanos > 1_000_000 {
-        str = format!("{}{}ms ", str, nanos / 1_000_000);
+        let _ = buffer.write_fmt(format_args!("{}ms ", nanos / 1_000_000));
         nanos %= 1_000_000;
     }
     if nanos > 1_000 {
-        str = format!("{}{}us ", str, nanos / 1_000);
+        let _ = buffer.write_fmt(format_args!("{}us ", nanos / 1_000));
         nanos %= 1_000;
     }
     if nanos > 0 {
-        str = format!("{}{}ns ", str, nanos);
+        let _ = buffer.write_fmt(format_args!("{}ns ", nanos));
     }
     /*
     todo: displaying type with format %t
@@ -78,13 +150,15 @@ fn format_duration(t: i64) -> String {
     }
     */
 
-    if str.pop().is_none() {
+    if buffer.pop().is_none() {
         "0".to_string()
     } else {
-        str
+        buffer
     }
 }
 
+#[deprecated]
+#[allow(deprecated)]
 fn format_timeslot<TW: TimeConvex>(tw: &TW, timefmt: &str) -> String
 where
     TW::TimePoint: TimePointFormat,
@@ -110,6 +184,7 @@ where
     }
 }
 
+#[allow(deprecated)]
 impl<TW: TimeWindow> TimeSetFormat for TW
 where
     TW::TimePoint: TimePointFormat,
@@ -180,13 +255,13 @@ impl fmt::Display for Timestamp {
             } else {
                 let nanos = self.0.subsec_nanos();
                 if nanos == 0 {
-                    write!(formatter, "{}", self.format_timepoint("%F %T UTC"))
+                    write!(formatter, "{}", self.strftime("%F %T UTC"))
                 } else if nanos % 1000000 == 0 {
-                    write!(formatter, "{}", self.format_timepoint("%F %T%.3f UTC"))
+                    write!(formatter, "{}", self.strftime("%F %T%.3f UTC"))
                 } else if nanos % 1000 == 0 {
-                    write!(formatter, "{}", self.format_timepoint("%F %T%.6f UTC"))
+                    write!(formatter, "{}", self.strftime("%F %T%.6f UTC"))
                 } else {
-                    write!(formatter, "{}", self.format_timepoint("%F %T%.9f UTC"))
+                    write!(formatter, "{}", self.strftime("%F %T%.9f UTC"))
                 }
             }
         } else {
@@ -263,5 +338,13 @@ impl<T: TimePoint + fmt::Display> fmt::Display for TimeSet<T> {
         } else {
             write!(formatter, "{{}}") /* empty set */
         }
+    }
+}
+
+impl Timestamp {
+    pub fn strptime(timefmt: &str, input: &str) -> Result<Self, String> {
+        jiff::Timestamp::strptime(timefmt, input)
+            .map(|ts| ts.into())
+            .map_err(|err| err.to_string())
     }
 }

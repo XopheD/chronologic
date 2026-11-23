@@ -1,22 +1,19 @@
-use std::cmp::Ordering;
 use crate::{TimeBounds, TimeInterval, TimePoint, TimeSet, TimeWindow};
+use std::cmp::Ordering;
 
-
-impl<T:TimePoint,TW> PartialEq<TW> for TimeInterval<T>
-    where
-        TW: TimeWindow<TimePoint=T>
+impl<T: TimePoint, TW> PartialEq<TW> for TimeInterval<T>
+where
+    TW: TimeWindow<TimePoint = T>,
 {
     #[inline]
     fn eq(&self, other: &TW) -> bool {
-        other.is_convex()
-            && self.lower == other.lower_bound()
-            && self.upper == other.upper_bound()
+        other.is_convex() && self.lower == other.lower_bound() && self.upper == other.upper_bound()
     }
 }
 
-impl<T:TimePoint,TW> PartialEq<TW> for TimeSet<T>
-    where
-        TW: TimeWindow<TimePoint=T>
+impl<T: TimePoint, TW> PartialEq<TW> for TimeSet<T>
+where
+    TW: TimeWindow<TimePoint = T>,
 {
     #[inline]
     fn eq(&self, other: &TW) -> bool {
@@ -26,14 +23,13 @@ impl<T:TimePoint,TW> PartialEq<TW> for TimeSet<T>
 
 macro_rules! timepartialcmp {
     ($time:ident) => {
-        impl<T:TimePoint,TW> PartialOrd<TW> for $time<T>
-            where
-                TW: TimeWindow<TimePoint=T>
+        impl<T: TimePoint, TW> PartialOrd<TW> for $time<T>
+        where
+            TW: TimeWindow<TimePoint = T>,
         {
             #[inline]
-            fn partial_cmp(&self, other: &TW) -> Option<Ordering>
-            {
-                if self.lt(other){
+            fn partial_cmp(&self, other: &TW) -> Option<Ordering> {
+                if self.lt(other) {
                     Some(Ordering::Less)
                 } else if self.gt(other) {
                     Some(Ordering::Greater)
@@ -64,7 +60,7 @@ macro_rules! timepartialcmp {
                 self.gt(other) || self.eq(other)
             }
         }
-    }
+    };
 }
 
 timepartialcmp!(TimeInterval);

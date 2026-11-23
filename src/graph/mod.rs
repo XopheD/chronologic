@@ -67,11 +67,10 @@
 #[embed_doc_image("timegraph-1", "images/timegraph-1.png")]
 #[embed_doc_image("timegraph-2", "images/timegraph-2.png")]
 #[embed_doc_image("timegraph-3", "images/timegraph-3.png")]
-
-#[derive(Clone,Default)]
+#[derive(Clone, Default)]
 pub struct TimeGraph {
-    size : Instant,
-    data : Vec<TimeValue>,
+    size: Instant,
+    data: Vec<TimeValue>,
     // to make growing easier (i.e. with keeping the matrix order)
     // the matrix in encoded in a vector as follows:
     //
@@ -85,75 +84,91 @@ pub struct TimeGraph {
     //  [i,j] = j*j + 2j - i (if i <= j)
 }
 
-
-use std::fmt;
 use super::*;
 use embed_doc_image::embed_doc_image;
+use std::fmt;
 
 mod constraints;
 mod propagation;
-mod storage;
 mod scheduler;
+mod storage;
 pub use scheduler::TimeScheduler;
-
 
 /// Index of an instant in the graph
 pub type Instant = u32;
 
-pub trait TimeConstraint: TimeConvex<TimePoint=TimeValue> {
+pub trait TimeConstraint: TimeConvex<TimePoint = TimeValue> {
     /// The first instant of the constraint
     fn from(&self) -> Instant;
     /// The second instant of the constraint
     fn to(&self) -> Instant;
 
-    fn equiv<K: TimeConstraint>(&self, k: &K) -> bool
-    {
+    fn equiv<K: TimeConstraint>(&self, k: &K) -> bool {
         if self.from() == k.from() {
-            self.to() == k.to() && self.lower_bound() == k.lower_bound() && self.upper_bound() == k.upper_bound()
+            self.to() == k.to()
+                && self.lower_bound() == k.lower_bound()
+                && self.upper_bound() == k.upper_bound()
         } else if self.from() == k.to() {
-            self.to() == k.from() && self.lower_bound() == -k.upper_bound() && self.upper_bound() == -k.lower_bound()
+            self.to() == k.from()
+                && self.lower_bound() == -k.upper_bound()
+                && self.upper_bound() == -k.lower_bound()
         } else {
             false
         }
     }
 }
 
-impl<K:TimeConstraint> From<K> for TimeSpan
-{
+impl<K: TimeConstraint> From<K> for TimeSpan {
     #[inline]
     fn from(k: K) -> Self {
-        TimeInterval { lower: k.lower_bound(), upper: k.upper_bound() }
+        TimeInterval {
+            lower: k.lower_bound(),
+            upper: k.upper_bound(),
+        }
     }
 }
 
-
 impl<TW> TimeConstraint for ((Instant, Instant), TW)
-    where
-        TW:TimeConvex<TimePoint=TimeValue>
+where
+    TW: TimeConvex<TimePoint = TimeValue>,
 {
     #[inline]
-    fn from(&self) -> Instant { self.0.0 }
+    fn from(&self) -> Instant {
+        self.0 .0
+    }
     #[inline]
-    fn to(&self) -> Instant { self.0.1 }
+    fn to(&self) -> Instant {
+        self.0 .1
+    }
 }
 
-
-impl<TW> TimeConvex for ((Instant, Instant), TW)
-    where
-        TW:TimeConvex<TimePoint=TimeValue>
-{
-}
+impl<TW> TimeConvex for ((Instant, Instant), TW) where TW: TimeConvex<TimePoint = TimeValue> {}
 
 impl<TW> TimeBounds for ((Instant, Instant), TW)
-    where
-        TW:TimeBounds<TimePoint=TimeValue>
+where
+    TW: TimeBounds<TimePoint = TimeValue>,
 {
     type TimePoint = TimeValue;
-    #[inline] fn is_empty(&self) -> bool { self.1.is_empty() }
-    #[inline] fn is_low_bounded(&self) -> bool { self.1.is_low_bounded() }
-    #[inline] fn is_up_bounded(&self) -> bool { self.1.is_up_bounded() }
-    #[inline] fn lower_bound(&self) -> TimeValue { self.1.lower_bound() }
-    #[inline] fn upper_bound(&self) -> TimeValue { self.1.upper_bound() }
+    #[inline]
+    fn is_empty(&self) -> bool {
+        self.1.is_empty()
+    }
+    #[inline]
+    fn is_low_bounded(&self) -> bool {
+        self.1.is_low_bounded()
+    }
+    #[inline]
+    fn is_up_bounded(&self) -> bool {
+        self.1.is_up_bounded()
+    }
+    #[inline]
+    fn lower_bound(&self) -> TimeValue {
+        self.1.lower_bound()
+    }
+    #[inline]
+    fn upper_bound(&self) -> TimeValue {
+        self.1.upper_bound()
+    }
 }
 
 /*
@@ -164,7 +179,7 @@ impl<TW> TimeBounds for ((Instant, Instant), TW)
 
 
 
-    
+
     pub fn add_time_constraint<TW>(&mut self, (i,j):(Instant,Instant), k: TW) -> TimePropagationResult
         where
             TW:TimeConvex<TimePoint=TimeValue>
@@ -213,7 +228,7 @@ impl<TW> TimeBounds for ((Instant, Instant), TW)
             }
         }
     }
-    
+
     /// Propagate a new lower constraint
     ///
     /// If the new constraint is inconsistent with the graph,
@@ -243,7 +258,7 @@ impl<TW> TimeBounds for ((Instant, Instant), TW)
             }
         }
     }
-    
+
     #[inline]
     pub fn add_upper_time_constraint(&mut self, i:Instant, j:Instant, k:TimeValue) -> TimePropagationResult {
         self.add_lower_time_constraint(j, i, -k)
@@ -276,11 +291,11 @@ impl<TW> TimeBounds for ((Instant, Instant), TW)
         //- On applique l'algorithme de propagation globale sur les noeuds
         //- qui nous interesse (donc io et jo).
         //- La complexite de cet algorithme est exactement en n2+n.
-        
+
         //- ATTENTION: si la table n'etait pas propagee avant l'ajout de la
         //- contrainte (io,jo), l'algo. fera n'importe quoi
         //- (en tout cas, certainement pas la propagation complete)
-        
+
         //- boucle autour du noeud io
         // C(i,jo) <- max (C(i,jo), (C(i,io) + C(io,jo)))
         for i in 0..self.size {
@@ -291,7 +306,7 @@ impl<TW> TimeBounds for ((Instant, Instant), TW)
                 unsafe { *self.get_unchecked_mut(i, jo) = val; }
             }
         }
-        
+
         //- boucle autour du noeud jo
         //- C(j,i) <- C(j,i) & (C(j,jo) + C(jo,i))
         for j in 0..self.size {
@@ -394,16 +409,16 @@ impl<TW> FromIterator<((Instant,Instant),TW> for TimeGraph
     fn from_iter<I: IntoIterator<Item=((Instant,Instant))>>(iter: I) -> TimeGraph
     {
         let mut graph = TimeGraph::with_size(32);
-        
+
         for k in iter {
             match graph.add_time_constraint(k.start, k.end, k.constraint) {
                 Ok(result) => (),
                 Err(()) => {
-                    graph.clear(); 
+                    graph.clear();
                     return graph }
                 }
             }
-            
+
             graph
         }
     }

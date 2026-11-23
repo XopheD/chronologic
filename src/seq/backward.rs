@@ -1,36 +1,44 @@
-use std::iter::FusedIterator;
-use crate::{TimePoint, Timestamp, Timestamped, TimeValue};
 use crate::seq::{TimeSeqBackward, TimeSeqForward, TimeSequence};
-
+use crate::{TimePoint, TimeValue, Timestamp, Timestamped};
+use std::iter::FusedIterator;
 
 impl Timestamped for TimeSeqBackward {
-
-    #[inline] fn timestamp(&self) -> Timestamp { self.t }
+    #[inline]
+    fn timestamp(&self) -> Timestamp {
+        self.t
+    }
 }
 
-impl TimeSequence for TimeSeqBackward
-{
-    fn new<T:Timestamped>(t: T, delta: TimeValue) -> Self
-    {
-        assert!( delta.is_strictly_positive(), "sequence interval should be strictly positive" );
+impl TimeSequence for TimeSeqBackward {
+    fn new<T: Timestamped>(t: T, delta: TimeValue) -> Self {
+        assert!(
+            delta.is_strictly_positive(),
+            "sequence interval should be strictly positive"
+        );
         let t = t.timestamp() - delta; // so we will start at t
-        assert!( t.is_finite(), "infinite start value");
+        assert!(t.is_finite(), "infinite start value");
         Self { t, step: delta }
     }
 
     #[inline]
     fn reverse(self) -> impl TimeSequence {
-        TimeSeqForward { t: self.t, step: self.step }
+        TimeSeqForward {
+            t: self.t,
+            step: self.step,
+        }
     }
 
     #[inline]
-    fn increment(&self) -> TimeValue { - self.step }
+    fn increment(&self) -> TimeValue {
+        -self.step
+    }
 
     #[inline]
-    fn period(&self) -> TimeValue { self.step }
+    fn period(&self) -> TimeValue {
+        self.step
+    }
 
-    fn len(&self) -> usize
-    {
+    fn len(&self) -> usize {
         if self.t.0.is_strictly_negative() {
             (self.t.0.as_ticks() - i64::MIN) as usize / self.step.as_ticks() as usize
         } else {
@@ -39,25 +47,21 @@ impl TimeSequence for TimeSeqBackward
     }
 }
 
-impl FusedIterator for TimeSeqBackward { }
-
+impl FusedIterator for TimeSeqBackward {}
 
 impl Iterator for TimeSeqBackward {
-
     type Item = Timestamp;
 
     #[inline]
-    fn next(&mut self) -> Option<Timestamp>
-    {
+    fn next(&mut self) -> Option<Timestamp> {
         self.t -= self.step;
         (!self.t.is_past_infinite()).then_some(self.t)
     }
 
     #[inline]
-    fn size_hint(&self) -> (usize, Option<usize>)
-    {
+    fn size_hint(&self) -> (usize, Option<usize>) {
         let n = self.len();
-        (n,Some(n))
+        (n, Some(n))
     }
 
     #[inline]
@@ -65,15 +69,12 @@ impl Iterator for TimeSeqBackward {
         self.len()
     }
 
-    fn last(self) -> Option<Self::Item>
-    {
+    fn last(self) -> Option<Self::Item> {
         let n = self.len();
-        (n > 0).then_some(self.t - n*self.step)
+        (n > 0).then_some(self.t - n * self.step)
     }
 
-
-    fn nth(&mut self, n: usize) -> Option<Self::Item>
-    {
+    fn nth(&mut self, n: usize) -> Option<Self::Item> {
         if self.len() < n {
             self.t = -Timestamp::INFINITE;
             None

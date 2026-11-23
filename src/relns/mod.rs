@@ -1,38 +1,34 @@
 //! # Time relations
-mod overlap;
-mod ordering;
 mod contain;
+mod ordering;
+mod overlap;
 
-pub use overlap::*;
 pub use contain::*;
+pub use overlap::*;
 
 #[cfg(test)]
 mod tests {
-    use std::fmt::Debug;
     use crate::*;
+    use std::fmt::Debug;
 
-
-    fn checktw<T:Debug>(check:&str, x:&T) {
-        assert_eq!( check, &format!("{:?}", x));
+    fn checktw<T: Debug>(check: &str, x: &T) {
+        assert_eq!(check, &format!("{:?}", x));
     }
 
     #[test]
-    fn contains()
-    {
+    fn contains() {
         let t1 = TimeValue::from_ticks(1);
         let t5 = TimeValue::from_ticks(5);
         let t10 = TimeValue::from_ticks(10);
         let tw10 = TimeSpan::centered(t10, t5).unwrap();
         let tw = !t1 & !t5 & !tw10;
-        checktw( "]-oo,0]U[2,4]U[16,+oo[", &tw);
+        checktw("]-oo,0]U[2,4]U[16,+oo[", &tw);
 
-        assert!( tw.contains(&TimeValue::from_ticks(3)));
-        assert!( tw.contains(&TimeValue::from_ticks(100)));
-        assert!( tw.contains(&TimeValue::from_ticks(-15)));
+        assert!(tw.contains(&TimeValue::from_ticks(3)));
+        assert!(tw.contains(&TimeValue::from_ticks(100)));
+        assert!(tw.contains(&TimeValue::from_ticks(-15)));
         assert!(!tw.contains(&TimeValue::from_ticks(10)));
 
-        println!("{}", Timestamp::now().format_timepoint("%F %C"));
+        println!("{}", Timestamp::now().strftime("%F %C"));
     }
-
 }
-

@@ -40,6 +40,7 @@ impl Timestamp {
 
     #[cfg(feature = "chrono")]
     #[inline]
+    #[deprecated]
     pub fn to_datetime(&self) -> DateTime<Utc> {
         DateTime::from_timestamp(
             self.since_origin().as_secs(),
@@ -62,6 +63,11 @@ impl Timestamp {
     #[inline]
     pub fn since_origin(self) -> TimeValue {
         self.0
+    }
+
+    #[inline]
+    pub fn has_subsecs(&self) -> bool {
+        self.0.has_subsec()
     }
 }
 
